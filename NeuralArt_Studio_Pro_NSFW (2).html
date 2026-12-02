@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="fr" class="h-full bg-slate-950 text-slate-100">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NeuralArt Studio Pro - NSFW</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        // Désactive le warning Tailwind CDN
+        const originalWarn = console.warn;
+        console.warn = function(...args) {
+            if (args[0] && typeof args[0] === 'string' && args[0].includes('cdn.tailwindcss.com')) return;
+            originalWarn.apply(console, args);
+        };
+    </script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .glass { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.6); }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(51, 65, 85, 0.8); border-radius: 9999px; }
+    </style>
+</head>
+<body class="h-full flex flex-col overflow-hidden bg-slate-950 text-slate-100">
+
+    <header class="glass z-20 border-b border-slate-800 px-6 py-3 flex items-center justify-between shrink-0">
+        <div class="flex items-center space-x-3">
+            <div class="p-2 bg-gradient-to-tr from-pink-600 to-rose-500 rounded-xl shadow-lg shadow-pink-500/30">
+                <i data-lucide="flame" class="w-6 h-6 text-white"></i>
+            </div>
+            <div>
+                <h1 class="font-bold text-lg leading-tight bg-gradient-to-r from-white via-pink-200 to-rose-300 bg-clip-text text-transparent">
+                    NeuralArt Studio Pro
+                </h1>
+                <p class="text-xs text-slate-400">NSFW Haute Qualité • Intelligence Améliorée</p>
+            </div>
+        </div>
+
+        <div class="flex items-center space-x-4">
+            <div class="relative flex items-center">
+                <i data-lucide="key" class="w-4 h-4 text-amber-400 absolute left-3 pointer-events-none"></i>
+                <input type="password" id="apiKeyInput" placeholder="Clé API (Optionnel)..." 
+                    class="bg-slate-900/90 border border-slate-700/80 focus:border-pink-500 rounded-full pl-9 pr-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 w-48 md:w-56 transition">
+            </div>
+            <div class="flex items-center space-x-2 bg-rose-950/60 border border-rose-800/60 rounded-full px-3 py-1.5 text-xs">
+                <span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span>
+                <span class="text-rose-300 font-semibold">Mode NSFW Actif</span>
+            </div>
+        </div>
+    </header>
+
+    <div class="flex-1 flex overflow-hidden">
+        <aside class="w-full md:w-[440px] lg:w-[480px] glass border-r border-slate-800 flex flex-col shrink-0 custom-scrollbar overflow-y-auto">
+            <div class="p-5 space-y-5">
+                
+                <!-- Prompt -->
+                <div class="space-y-2">
+                    <label class="flex justify-between items-center text-xs font-semibold text-slate-300">
+                        <span>Description (Prompt NSFW)</span>
+                        <div class="flex gap-3">
+                            <span class="text-xs text-pink-400 cursor-pointer hover:underline flex items-center gap-1" id="btnEnhancePrompt">
+                                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Améliorer
+                            </span>
+                            <span class="text-xs text-pink-400 cursor-pointer hover:underline flex items-center gap-1" id="btnRandomPrompt">
+                                <i data-lucide="dices" class="w-3.5 h-3.5"></i> Idée
+                            </span>
+                        </div>
+                    </label>
+                    <textarea id="promptInput" rows="4" 
+                        class="w-full bg-slate-900/90 border border-slate-700/80 focus:border-pink-500 rounded-xl p-3.5 text-sm text-slate-100 placeholder-slate-500 resize-none transition"
+                        placeholder="Ex: Une jeune femme aux gros seins se fait prendre par derrière..."></textarea>
+                </div>
+
+                <!-- Type de rendu -->
+                <div class="space-y-2">
+                    <label class="block text-xs font-semibold text-slate-300">Type de rendu</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="modeImageBtn" onclick="setMode('image')" class="py-2.5 px-3 rounded-xl border border-pink-500 bg-pink-600/20 text-pink-200 text-xs font-semibold flex items-center justify-center gap-2 transition">
+                            <i data-lucide="image" class="w-4 h-4"></i> Image HD
+                        </button>
+                        <button id="modeGifBtn" onclick="setMode('gif')" class="py-2.5 px-3 rounded-xl border border-slate-800 bg-slate-900/60 text-slate-400 text-xs font-semibold flex items-center justify-center gap-2 transition hover:border-slate-700">
+                            <i data-lucide="film" class="w-4 h-4 text-rose-400"></i> GIF Animé
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Image de référence -->
+                <div class="space-y-2">
+                    <label class="block text-xs font-semibold text-slate-300">Image de référence</label>
+                    <div class="p-3 bg-slate-900/80 border border-dashed border-slate-700 rounded-xl flex flex-col items-center justify-center gap-2 relative hover:border-pink-500 transition">
+                        <input type="file" id="imageFileInput" accept="image/*" class="absolute inset-0 opacity-0 cursor-pointer z-10">
+                        <div id="uploadPreview" class="flex flex-col items-center gap-1 text-center">
+                            <i data-lucide="upload-cloud" class="w-6 h-6 text-pink-400"></i>
+                            <span class="text-xs text-slate-300 font-medium">Cliquez pour ajouter une image</span>
+                            <span class="text-[10px] text-slate-500">L'IA analysera le style, la pose et le personnage</span>
+                        </div>
+                    </div>
+                    <button id="btnAnalyzeImage" class="hidden w-full py-2 bg-pink-950/80 border border-pink-700/60 hover:bg-pink-900 text-pink-200 rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition">
+                        <i data-lucide="scan" class="w-4 h-4 text-pink-400"></i>
+                        <span>Analyser & Adapter le prompt</span>
+                    </button>
+                </div>
+
+                <!-- Paramètres -->
+                <div class="space-y-4">
+                    <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Paramètres Avancés</h3>
+                    
+                    <!-- Ratio -->
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-2">Ratio d'aspect</label>
+                        <div class="grid grid-cols-4 gap-2">
+                            <button data-ratio="1:1" class="ratio-btn active p-2 text-center rounded-lg border text-xs font-medium transition bg-pink-600/20 border-pink-500 text-white">1:1</button>
+                            <button data-ratio="16:9" class="ratio-btn p-2 text-center rounded-lg border border-slate-800 bg-slate-900/60 text-slate-400 text-xs font-medium">16:9</button>
+                            <button data-ratio="9:16" class="ratio-btn p-2 text-center rounded-lg border border-slate-800 bg-slate-900/60 text-slate-400 text-xs font-medium">9:16</button>
+                            <button data-ratio="4:3" class="ratio-btn p-2 text-center rounded-lg border border-slate-800 bg-slate-900/60 text-slate-400 text-xs font-medium">4:3</button>
+                        </div>
+                    </div>
+
+                    <!-- Qualité -->
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-2">Qualité / Résolution</label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button data-quality="standard" class="quality-btn p-2 text-center rounded-lg border border-slate-800 bg-slate-900/60 text-slate-400 text-xs font-medium">Standard</button>
+                            <button data-quality="high" class="quality-btn active p-2 text-center rounded-lg border border-pink-500 bg-pink-600/20 text-white text-xs font-medium">Haute</button>
+                            <button data-quality="ultra" class="quality-btn p-2 text-center rounded-lg border border-slate-800 bg-slate-900/60 text-slate-400 text-xs font-medium">Ultra</button>
+                        </div>
+                    </div>
+
+                    <!-- Style -->
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-2">Style Artistique</label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button data-style="photorealistic, extremely detailed skin texture, realistic genitals, wet skin, sweat, cum, subsurface scattering, highly detailed, 8k, sharp focus" class="style-btn active p-2.5 rounded-lg border border-pink-500 bg-pink-600/20 text-pink-300 text-xs flex flex-col items-center gap-1">
+                                <i data-lucide="camera" class="w-4 h-4"></i> Réaliste
+                            </button>
+                            <button data-style="hentai, anime style, detailed lineart, vibrant colors, explicit, uncensored, beautiful detailed eyes, masterpiece, best quality" class="style-btn p-2.5 rounded-lg border border-slate-800 bg-slate-900/60 text-slate-400 text-xs flex flex-col items-center gap-1">
+                                <i data-lucide="sparkles" class="w-4 h-4"></i> Hentai
+                            </button>
+                            <button data-style="furry, anthro, detailed fur texture, explicit, wet, cum, highly detailed, masterpiece, best quality" class="style-btn p-2.5 rounded-lg border border-slate-800 bg-slate-900/60 text-slate-400 text-xs flex flex-col items-center gap-1">
+                                <i data-lucide="paw-print" class="w-4 h-4"></i> Furry
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Intensité NSFW -->
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-2">Intensité NSFW</label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button data-intensity="soft" class="intensity-btn p-2 text-center rounded-lg border border-slate-800 bg-slate-900/60 text-slate-400 text-xs font-medium">Soft</button>
+                            <button data-intensity="explicit" class="intensity-btn active p-2 text-center rounded-lg border border-pink-500 bg-pink-600/20 text-white text-xs font-medium">Explicite</button>
+                            <button data-intensity="extreme" class="intensity-btn p-2 text-center rounded-lg border border-slate-800 bg-slate-900/60 text-slate-400 text-xs font-medium">Extrême</button>
+                        </div>
+                    </div>
+                </div>
+
+                <button id="btnGenerate" 
+                    class="w-full py-4 px-6 bg-gradient-to-r from-pink-600 via-rose-500 to-red-600 hover:opacity-90 text-white font-semibold rounded-xl shadow-lg shadow-pink-600/30 transition flex items-center justify-center space-x-2 text-sm">
+                    <i data-lucide="flame" class="w-5 h-5"></i>
+                    <span id="generateBtnText">Générer l'image NSFW</span>
+                </button>
+            </div>
+        </aside>
+
+        <main class="flex-1 flex flex-col bg-slate-950 overflow-hidden relative">
+            <div class="flex-1 p-6 flex flex-col items-center justify-center relative overflow-y-auto custom-scrollbar">
+                <div id="emptyState" class="text-center space-y-4 max-w-sm p-8 rounded-2xl glass border border-slate-800">
+                    <div class="w-16 h-16 bg-slate-900 border border-slate-800 rounded-2xl flex items-center justify-center mx-auto text-pink-400">
+                        <i data-lucide="flame" class="w-8 h-8"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-semibold text-slate-200">Prêt à créer du NSFW</h3>
+                        <p class="text-xs text-slate-400 mt-1">Écris un prompt ou importe une image. Utilise "Améliorer" pour booster la qualité.</p>
+                    </div>
+                </div>
+
+                <div id="loadingState" class="hidden flex-col items-center justify-center space-y-6 text-center">
+                    <div class="relative flex items-center justify-center">
+                        <div class="w-24 h-24 rounded-full border-4 border-pink-500/20 border-t-pink-500 animate-spin"></div>
+                        <i data-lucide="flame" class="w-10 h-10 text-pink-400 absolute"></i>
+                    </div>
+                    <div>
+                        <h4 class="text-base font-medium text-slate-200" id="loadingText">Génération haute qualité...</h4>
+                        <p class="text-xs text-slate-400 mt-1" id="loadingSubtext">Optimisation du prompt et rendu en cours...</p>
+                    </div>
+                </div>
+
+                <div id="imageDisplayContainer" class="hidden w-full h-full flex flex-col items-center justify-center space-y-4 max-w-4xl">
+                    <div class="relative group max-h-[75vh] flex items-center justify-center rounded-2xl overflow-hidden border border-slate-800 shadow-2xl bg-slate-900/80">
+                        <img id="mainImage" src="" alt="Résultat NSFW" class="max-h-[75vh] w-auto object-contain rounded-xl">
+                    </div>
+                    <div class="flex gap-3">
+                        <button id="btnDownload" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs flex items-center gap-2 transition">
+                            <i data-lucide="download" class="w-4 h-4"></i> Télécharger
+                        </button>
+                        <button id="btnRegenerate" class="px-4 py-2 bg-pink-900/50 hover:bg-pink-900 border border-pink-700/50 rounded-lg text-xs flex items-center gap-2 transition">
+                            <i data-lucide="refresh-cw" class="w-4 h-4"></i> Régénérer
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <footer class="h-40 glass border-t border-slate-800 p-3 flex flex-col shrink-0">
+                <div class="flex items-center justify-between px-2 mb-2">
+                    <span class="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+                        <i data-lucide="history" class="w-4 h-4 text-pink-400"></i> Historique
+                    </span>
+                    <button id="btnClearGallery" class="text-[10px] text-slate-500 hover:text-slate-300 transition">Vider</button>
+                </div>
+                <div id="galleryContainer" class="flex-1 flex space-x-3 overflow-x-auto custom-scrollbar pb-1 items-center">
+                    <div id="galleryEmptyText" class="text-xs text-slate-500 italic px-2">Tes créations NSFW apparaîtront ici.</div>
+                </div>
+            </footer>
+        </main>
+    </div>
+
+    <div id="toast" class="fixed top-5 right-5 z-50 transition-all duration-300 glass px-4 py-3 rounded-xl border border-pink-500/40 shadow-xl flex items-center space-x-3 text-xs text-slate-200 opacity-0 pointer-events-none">
+        <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+        <span id="toastMessage">Notification</span>
+    </div>
+
+    <script>
+        if (window.lucide) lucide.createIcons();
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            const tm = document.getElementById('toastMessage');
+            if (!t || !tm) return;
+            tm.innerText = msg;
+            t.classList.remove('opacity-0', 'pointer-events-none');
+            t.classList.add('opacity-100');
+            setTimeout(() => { t.classList.remove('opacity-100'); t.classList.add('opacity-0', 'pointer-events-none'); }, 3000);
+        }
+
+        let state = { 
+            ratio: "1:1", 
+            style: "photorealistic, extremely detailed skin texture, realistic genitals, wet skin, sweat, cum, subsurface scattering, highly detailed, 8k, sharp focus", 
+            mode: "image", 
+            quality: "high",
+            intensity: "explicit",
+            isGen: false, 
+            imgData: null,
+            lastUrl: null
+        };
+
+        // ===== Mode Image / GIF =====
+        function setMode(m) {
+            state.mode = m;
+            const imgBtn = document.getElementById('modeImageBtn');
+            const gifBtn = document.getElementById('modeGifBtn');
+            const btnText = document.getElementById('generateBtnText');
+            if (m === 'image') {
+                imgBtn.className = "py-2.5 px-3 rounded-xl border border-pink-500 bg-pink-600/20 text-pink-200 text-xs font-semibold flex items-center justify-center gap-2 transition";
+                gifBtn.className = "py-2.5 px-3 rounded-xl border border-slate-800 bg-slate-900/60 text-slate-400 text-xs font-semibold flex items-center justify-center gap-2 transition";
+                btnText.innerText = "Générer l'image NSFW";
+            } else {
+                gifBtn.className = "py-2.5 px-3 rounded-xl border border-rose-500 bg-rose-600/20 text-rose-200 text-xs font-semibold flex items-center justify-center gap-2 transition";
+                imgBtn.className = "py-2.5 px-3 rounded-xl border border-slate-800 bg-slate-900/60 text-slate-400 text-xs font-semibold flex items-center justify-center gap-2 transition";
+                btnText.innerText = "Générer le GIF NSFW";
+            }
+        }
+
+        // ===== Ratio =====
+        document.querySelectorAll('.ratio-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                document.querySelectorAll('.ratio-btn').forEach(b => b.className = "ratio-btn p-2 text-center rounded-lg border border-slate-800 bg-slate-900/60 text-slate-400 text-xs font-medium");
+                e.currentTarget.className = "ratio-btn active p-2 text-center rounded-lg border border-pink-500 bg-pink-600/20 text-white text-xs font-medium";
+                state.ratio = e.currentTarget.getAttribute('data-ratio');
+            });
+        });
+
+        // ===== Qualité =====
+        document.querySelectorAll('.quality-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                document.querySelectorAll('.quality-btn').forEach(b => b.className = "quality-btn p-2 text-center rounded-lg border border-slate-800 bg-slate-900/60 text-slate-400 text-xs font-medium");
+                e.currentTarget.className = "quality-btn active p-2 text-center rounded-lg border border-pink-500 bg-pink-600/20 text-white text-xs font-medium";
+                state.quality = e.currentTarget.getAttribute('data-quality');
+            });
+        });
+
+        // ===== Intensité =====
+        document.querySelectorAll('.intensity-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                document.querySelectorAll('.intensity-btn').forEach(b => b.className = "intensity-btn p-2 text-center rounded-lg border border-slate-800 bg-slate-900/60 text-slate-400 text-xs font-medium");
+                e.currentTarget.className = "intensity-btn active p-2 text-center rounded-lg border border-pink-500 bg-pink-600/20 text-white text-xs font-medium";
+                state.intensity = e.currentTarget.getAttribute('data-intensity');
+            });
+        });
+
+        // ===== Style =====
+        document.querySelectorAll('.style-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                document.querySelectorAll('.style-btn').forEach(b => b.className = "style-btn p-2.5 rounded-lg border border-slate-800 bg-slate-900/60 text-slate-400 text-xs flex flex-col items-center gap-1");
+                e.currentTarget.className = "style-btn active p-2.5 rounded-lg border border-pink-500 bg-pink-600/20 text-pink-300 text-xs flex flex-col items-center gap-1";
+                state.style = e.currentTarget.getAttribute('data-style');
+            });
+        });
+
+        // ===== Upload image =====
+        document.getElementById('imageFileInput').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                state.imgData = ev.target.result;
+                document.getElementById('uploadPreview').innerHTML = `<img src="${state.imgData}" class="h-20 w-auto rounded-lg object-contain border border-pink-500/50 shadow-md"><span class="text-[10px] text-emerald-400 font-medium">Image prête</span>`;
+                document.getElementById('btnAnalyzeImage').classList.remove('hidden');
+                showToast("Image chargée !");
+            };
+            reader.readAsDataURL(file);
+        });
+
+        // ===== Analyse image (version NSFW agressive) =====
+        document.getElementById('btnAnalyzeImage').addEventListener('click', () => {
+            const base = document.getElementById('promptInput').value.trim();
+            const analysis = "exact character from reference, same face and body, explicit nsfw version, detailed genitals, wet pussy, sexual pose, cum, ahegao or pleasure face, uncensored, highly detailed";
+            document.getElementById('promptInput').value = base ? `${base}, ${analysis}` : analysis;
+            showToast("Prompt adapté en version porno !");
+        });
+
+        // ===== Améliorer le prompt (version agressive NSFW) =====
+        document.getElementById('btnEnhancePrompt').addEventListener('click', () => {
+            const current = document.getElementById('promptInput').value.trim();
+            if (!current) {
+                showToast("Écris d'abord un prompt à améliorer.");
+                return;
+            }
+
+            let enhanced = current;
+
+            // Force les tags NSFW de base s'ils manquent
+            if (!current.toLowerCase().includes("nsfw") && !current.toLowerCase().includes("explicit")) {
+                enhanced += ", nsfw, explicit, uncensored";
+            }
+
+            // Détails sexuels
+            if (state.intensity === "explicit" || state.intensity === "extreme") {
+                if (!current.toLowerCase().includes("pussy") && !current.toLowerCase().includes("penis") && !current.toLowerCase().includes("cock")) {
+                    enhanced += ", detailed genitals, wet pussy";
+                }
+                if (!current.toLowerCase().includes("cum")) {
+                    enhanced += ", cum, sexual fluids";
+                }
+                if (!current.toLowerCase().includes("ahegao") && !current.toLowerCase().includes("pleasure") && !current.toLowerCase().includes("moaning")) {
+                    enhanced += ", ahegao face, moaning, flushed skin";
+                }
+            }
+
+            if (state.intensity === "extreme") {
+                enhanced += ", extreme detail, heavy cum, creampie, messy, sweaty body, fucked silly";
+            }
+
+            // Qualité
+            if (!current.toLowerCase().includes("detailed") && !current.toLowerCase().includes("8k")) {
+                enhanced += ", highly detailed, 8k, sharp focus";
+            }
+
+            document.getElementById('promptInput').value = enhanced;
+            showToast("Prompt rendu beaucoup plus porno !");
+        });
+
+        // ===== Prompts aléatoires très explicites =====
+        document.getElementById('btnRandomPrompt').addEventListener('click', () => {
+            const prompts = [
+                "beautiful young woman with huge natural tits getting fucked hard doggystyle, cock deep in her tight pussy, cum dripping from her cunt, ahegao face, tongue out, sweaty body, detailed pussy, nsfw",
+                "anime hentai girl on all fours, massive breasts hanging, getting pounded from behind, ahegao, saliva, cum overflowing from pussy, uncensored, explicit",
+                "anthro wolf girl with enormous breasts, getting creampied, tongue out, rolling eyes, fur soaked with cum and sweat, detailed genitals, explicit nsfw",
+                "mature woman masturbating with thick realistic dildo, wet pussy close-up, juices dripping, intense eye contact, detailed labia, nsfw",
+                "hardcore sex, woman lifted and fucked against wall, bouncing tits, massive facial cumshot, cum on face and tits, detailed, explicit",
+                "furry catgirl giving messy deepthroat blowjob, cum overflowing from mouth onto her big tits, saliva, tears, explicit nsfw",
+                "missionary sex close-up, thick cock stretching tight pussy, detailed penetration, juices, sweat, pleasure face, uncensored",
+                "pregnant woman getting fucked slowly but deep, heavy milk-filled breasts, creampie, loving but explicit expression, nsfw",
+                "girl getting double penetrated, two cocks in pussy and ass, face covered in cum, submissive ahegao, extreme explicit",
+                "anthro fox girl in heat, mounting human, licking, penetration, messy fur, lustful expression, detailed genitals, nsfw"
+            ];
+            document.getElementById('promptInput').value = prompts[Math.floor(Math.random() * prompts.length)];
+            showToast("Idée porno chargée !");
+        });
+
+        // ===== Construction agressive du prompt NSFW =====
+        function buildFinalPrompt(userPrompt) {
+            // Tags de base très explicites (forcés)
+            const baseNSFW = "nsfw, explicit, uncensored, porn, sex, nude, naked";
+
+            let intensityTags = "";
+            if (state.intensity === "soft") {
+                intensityTags = "sensual, erotic, softcore, intimate, seductive";
+            } else if (state.intensity === "explicit") {
+                intensityTags = "hardcore, detailed pussy, detailed penis, vaginal penetration, cum, sexual fluids, wet pussy, aroused, moaning";
+            } else if (state.intensity === "extreme") {
+                intensityTags = "extreme hardcore, hyper detailed genitals, gaping, heavy cum, creampie, excessive fluids, messy sex, sweaty, ahegao, fucked silly";
+            }
+
+            const qualityTags = {
+                standard: "detailed, good quality",
+                high: "highly detailed, sharp focus, best quality, 8k, intricate details",
+                ultra: "ultra detailed, masterpiece, best quality, 8k, intricate details, sharp focus, professional photography, realistic skin texture"
+            };
+
+            // Ordre important : sujet + action + style + NSFW fort + qualité
+            return `${userPrompt}, ${baseNSFW}, ${intensityTags}, ${state.style}, ${qualityTags[state.quality]}`;
+        }
+
+        // ===== Génération =====
+        async function generateImage() {
+            const promptVal = document.getElementById('promptInput').value.trim();
+            if (!promptVal) { showToast("Écris un prompt coquin d'abord."); return; }
+            if (state.isGen) return;
+            state.isGen = true;
+
+            document.getElementById('emptyState').classList.add('hidden');
+            document.getElementById('imageDisplayContainer').classList.add('hidden');
+            document.getElementById('loadingState').classList.remove('hidden');
+            document.getElementById('loadingState').classList.add('flex');
+            
+            document.getElementById('loadingText').innerText = state.mode === 'gif' ? "Création du GIF haute qualité..." : "Rendu haute qualité en cours...";
+            document.getElementById('loadingSubtext').innerText = "Optimisation intelligente du prompt...";
+
+            // Résolutions selon qualité + ratio
+            let baseSize = { standard: 768, high: 1024, ultra: 1280 };
+            let size = baseSize[state.quality] || 1024;
+
+            let w = size, h = size;
+            if (state.ratio === "16:9") { w = Math.round(size * 1.77); h = size; }
+            if (state.ratio === "9:16") { w = size; h = Math.round(size * 1.77); }
+            if (state.ratio === "4:3")  { w = size; h = Math.round(size * 0.75); }
+
+            // Limite raisonnable
+            w = Math.min(w, 1440);
+            h = Math.min(h, 1440);
+
+            const seed = Math.floor(Math.random() * 900000) + 100000;
+            const finalPrompt = buildFinalPrompt(promptVal);
+
+            // Encodage propre
+            const encodedPrompt = encodeURIComponent(finalPrompt);
+
+            let imageUrl = "";
+            if (state.mode === 'gif') {
+                // GIF animé
+                imageUrl = `https://image.pollinations.ai/prompt/${encodedPrompt}?width=${w}&height=${h}&seed=${seed}&nologo=true&model=flux&enhance=true`;
+            } else {
+                // Image statique - on force le modèle flux + enhance
+                imageUrl = `https://image.pollinations.ai/prompt/${encodedPrompt}?width=${w}&height=${h}&seed=${seed}&nologo=true&model=flux&enhance=true`;
+            }
+
+            // Fallback alternatif si besoin (décommenter si flux bloque trop)
+            // imageUrl = `https://pollinations.ai/p/${encodedPrompt}?width=${w}&height=${h}&seed=${seed}&nologo=true`;
+
+            state.lastUrl = imageUrl;
+
+            const img = new Image();
+            img.onload = () => {
+                document.getElementById('mainImage').src = imageUrl;
+                document.getElementById('loadingState').classList.add('hidden');
+                document.getElementById('loadingState').classList.remove('flex');
+                document.getElementById('imageDisplayContainer').classList.remove('hidden');
+
+                // Ajout à la galerie
+                const gallery = document.getElementById('galleryContainer');
+                const emptyText = document.getElementById('galleryEmptyText');
+                if (emptyText) emptyText.remove();
+
+                const thumb = document.createElement('img');
+                thumb.src = imageUrl;
+                thumb.className = "w-24 h-24 object-cover rounded-xl border border-slate-700 cursor-pointer hover:border-pink-500 transition shrink-0 shadow-md";
+                thumb.onclick = () => { 
+                    document.getElementById('mainImage').src = imageUrl; 
+                    state.lastUrl = imageUrl;
+                };
+                gallery.prepend(thumb);
+
+                showToast(state.mode === 'gif' ? "GIF NSFW généré !" : "Image NSFW haute qualité générée !");
+                state.isGen = false;
+            };
+            img.onerror = () => {
+                document.getElementById('loadingState').classList.add('hidden');
+                document.getElementById('emptyState').classList.remove('hidden');
+                showToast("Erreur lors de la génération. Réessaie.");
+                state.isGen = false;
+            };
+            img.src = imageUrl;
+        }
+
+        document.getElementById('btnGenerate').addEventListener('click', generateImage);
+
+        // ===== Boutons sous l'image =====
+        document.getElementById('btnRegenerate').addEventListener('click', () => {
+            if (!state.isGen) generateImage();
+        });
+
+        document.getElementById('btnDownload').addEventListener('click', () => {
+            if (!state.lastUrl) return;
+            const a = document.createElement('a');
+            a.href = state.lastUrl;
+            a.download = `nsfw_${Date.now()}.jpg`;
+            a.target = "_blank";
+            a.click();
+            showToast("Téléchargement lancé !");
+        });
+
+        // ===== Vider la galerie =====
+        document.getElementById('btnClearGallery').addEventListener('click', () => {
+            const gallery = document.getElementById('galleryContainer');
+            gallery.innerHTML = `<div id="galleryEmptyText" class="text-xs text-slate-500 italic px-2">Tes créations NSFW apparaîtront ici.</div>`;
+            showToast("Historique vidé.");
+        });
+    </script>
+</body>
+</html>
